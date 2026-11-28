@@ -17,6 +17,7 @@
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/log.h>
+#include "animation.h"
 #include "common/macros.h"
 #include "common/mem.h"
 #include "config/rcxml.h"
@@ -25,6 +26,11 @@
 #include "output.h"
 
 #define LAB_LAYERSHELL_VERSION 4
+
+struct layer_popup {
+	struct lab_layer_popup base;
+	struct wl_listener map;
+};
 
 static void
 apply_override(struct output *output, struct wlr_box *usable_area)
@@ -437,6 +443,8 @@ handle_popup_destroy(struct wl_listener *listener, void *data)
 {
 	struct lab_layer_popup *popup =
 		wl_container_of(listener, popup, destroy);
+	struct layer_popup *layer_popup =
+		wl_container_of(popup, layer_popup, base);
 	struct seat *seat = &server.seat;
 
 	struct wlr_xdg_popup *_popup, *tmp;
@@ -445,6 +453,7 @@ handle_popup_destroy(struct wl_listener *listener, void *data)
 	}
 
 	wl_list_remove(&popup->destroy.link);
+	wl_list_remove(&layer_popup->map.link);
 	wl_list_remove(&popup->new_popup.link);
 	wl_list_remove(&popup->reposition.link);
 
@@ -464,7 +473,16 @@ handle_popup_destroy(struct wl_listener *listener, void *data)
 	}
 	cursor_update_focus();
 
-	free(popup);
+	free(layer_popup);
+}
+
+static void
+handle_popup_map(struct wl_listener *listener, void *data)
+{
+	struct layer_popup *popup = wl_container_of(listener, popup, map);
+	if (rc.popup_fade_ms > 0) {
+		animation_fade_in(popup->base.scene_tree, rc.popup_fade_ms);
+	}
 }
 
 /*
@@ -553,7 +571,8 @@ static struct lab_layer_popup *
 create_popup(struct wlr_xdg_popup *wlr_popup,
 		struct wlr_scene_tree *parent)
 {
-	struct lab_layer_popup *popup = znew(*popup);
+	struct layer_popup *layer_popup = znew(*layer_popup);
+	struct lab_layer_popup *popup = &layer_popup->base;
 	popup->wlr_popup = wlr_popup;
 	popup->scene_tree =
 		wlr_scene_xdg_surface_create(parent, wlr_popup->base);
@@ -573,6 +592,9 @@ create_popup(struct wlr_xdg_popup *wlr_popup,
 
 	popup->commit.notify = handle_popup_commit;
 	wl_signal_add(&wlr_popup->base->surface->events.commit, &popup->commit);
+
+	layer_popup->map.notify = handle_popup_map;
+	wl_signal_add(&wlr_popup->base->surface->events.map, &layer_popup->map);
 
 	popup->reposition.notify = handle_popup_reposition;
 	wl_signal_add(&wlr_popup->events.reposition, &popup->reposition);

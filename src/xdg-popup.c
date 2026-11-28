@@ -9,8 +9,10 @@
 
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_xdg_shell.h>
+#include "animation.h"
 #include "common/macros.h"
 #include "common/mem.h"
+#include "config/rcxml.h"
 #include "labwc.h"
 #include "node.h"
 #include "output.h"
@@ -22,6 +24,7 @@ struct xdg_popup {
 
 	struct wl_listener commit;
 	struct wl_listener destroy;
+	struct wl_listener map;
 	struct wl_listener new_popup;
 	struct wl_listener reposition;
 };
@@ -84,6 +87,7 @@ handle_destroy(struct wl_listener *listener, void *data)
 	}
 
 	wl_list_remove(&popup->destroy.link);
+	wl_list_remove(&popup->map.link);
 	wl_list_remove(&popup->new_popup.link);
 	wl_list_remove(&popup->reposition.link);
 
@@ -95,6 +99,16 @@ handle_destroy(struct wl_listener *listener, void *data)
 	cursor_update_focus();
 
 	free(popup);
+}
+
+static void
+handle_map(struct wl_listener *listener, void *data)
+{
+	struct xdg_popup *popup = wl_container_of(listener, popup, map);
+	if (rc.popup_fade_ms > 0) {
+		animation_fade_in(popup->wlr_popup->base->surface->data,
+			rc.popup_fade_ms);
+	}
 }
 
 static void
@@ -169,6 +183,7 @@ xdg_popup_create(struct view *view, struct wlr_xdg_popup *wlr_popup)
 
 	node_descriptor_create(wlr_popup->base->surface->data,
 		LAB_NODE_XDG_POPUP, view, /*data*/ NULL);
+	CONNECT_SIGNAL(wlr_popup->base->surface, popup, map);
 
 	wlr_scene_xdg_surface_create(&view->capture.scene->tree, wlr_popup->base);
 }

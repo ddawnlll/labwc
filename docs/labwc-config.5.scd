@@ -179,6 +179,7 @@ this is for compatibility with Openbox.
   <restoreFadeMs>0</restoreFadeMs>
   <workspaceFadeMs>0</workspaceFadeMs>
   <menuFadeMs>0</menuFadeMs>
+  <popupFadeMs>0</popupFadeMs>
   <allowTearing>no</allowTearing>
   <autoEnableOutputs>yes</autoEnableOutputs>
   <hdr>no</hdr>
@@ -226,6 +227,11 @@ this is for compatibility with Openbox.
 *<core><menuFadeMs>* [0–1000]
 	Duration in milliseconds for opening compositor menus and submenus. Use
 	80 for a short fade, or 0 (the default) to disable it. Closing is immediate.
+
+*<core><popupFadeMs>* [0–1000]
+	Duration in milliseconds for opening native Wayland XDG popups, including
+	layer-shell popups. Use 80 for a short fade, or 0 (the default) to disable
+	it. Closing, popup grabs, and X11 override-redirect windows are unchanged.
 
 *<core><adaptiveSync>* [yes|no|fullscreen]
 	Enable adaptive sync. Default is no.
