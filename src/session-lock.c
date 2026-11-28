@@ -5,6 +5,7 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_session_lock_v1.h>
+#include "animation.h"
 #include "common/mem.h"
 #include "common/scene-helpers.h"
 #include "labwc.h"
@@ -341,6 +342,7 @@ handle_new_session_lock(struct wl_listener *listener, void *data)
 	wl_signal_add(&lock->events.destroy, &manager->lock_destroy);
 
 	manager->locked = true;
+	animation_cancel_all();
 	manager->lock = lock;
 	wlr_session_lock_v1_send_locked(lock);
 }

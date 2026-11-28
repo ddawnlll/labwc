@@ -1078,6 +1078,7 @@ static void
 do_output_layout_change(void)
 {
 	if (!server.pending_output_layout_change) {
+		animation_cancel_all();
 		struct wlr_output_configuration_v1 *config =
 			create_output_config();
 		if (config) {

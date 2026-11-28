@@ -7,7 +7,9 @@
 #include <wlr/types/wlr_linux_drm_syncobj_v1.h>
 #include <wlr/types/wlr_scene.h>
 #include "common/mem.h"
+#include "labwc.h"
 #include "output.h"
+#include "session-lock.h"
 
 struct fade_rect {
 	struct wl_list link;
@@ -27,6 +29,12 @@ struct fade {
 };
 
 static struct wl_list fades = { &fades, &fades };
+
+static bool
+session_locked(void)
+{
+	return server.session_lock_manager && server.session_lock_manager->locked;
+}
 
 static uint64_t
 monotonic_ns(void)
@@ -197,7 +205,7 @@ start(struct wlr_scene_tree *tree, int duration_ms, float initial, bool snapshot
 void
 animation_fade_in_from(struct wlr_scene_tree *tree, int duration_ms, float opacity)
 {
-	if (tree && duration_ms > 0 && opacity < 1.f) {
+	if (tree && duration_ms > 0 && opacity < 1.f && !session_locked()) {
 		start(tree, duration_ms, opacity, false, 0);
 	}
 }
@@ -271,7 +279,7 @@ animation_fade_out(struct wlr_scene_tree *tree, struct wlr_scene_tree *anchor,
 		int duration_ms, uint64_t key)
 {
 	int x, y, px, py;
-	if (duration_ms <= 0 || !tree || !anchor->node.parent
+	if (duration_ms <= 0 || session_locked() || !tree || !anchor->node.parent
 			|| !wlr_scene_node_coords(&tree->node, &x, &y)
 			|| !wlr_scene_node_coords(&anchor->node.parent->node, &px, &py)) {
 		return;
