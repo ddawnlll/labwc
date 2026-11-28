@@ -178,6 +178,7 @@ this is for compatibility with Openbox.
   <minimizeFadeMs>0</minimizeFadeMs>
   <restoreFadeMs>0</restoreFadeMs>
   <workspaceFadeMs>0</workspaceFadeMs>
+  <menuFadeMs>0</menuFadeMs>
   <allowTearing>no</allowTearing>
   <autoEnableOutputs>yes</autoEnableOutputs>
   <hdr>no</hdr>
@@ -221,6 +222,10 @@ this is for compatibility with Openbox.
 	workspace is hidden immediately. Omnipresent and dragged windows are not
 	faded, and transitions into workspaces with a visible fullscreen window
 	are skipped.
+
+*<core><menuFadeMs>* [0–1000]
+	Duration in milliseconds for opening compositor menus and submenus. Use
+	80 for a short fade, or 0 (the default) to disable it. Closing is immediate.
 
 *<core><adaptiveSync>* [yes|no|fullscreen]
 	Enable adaptive sync. Default is no.

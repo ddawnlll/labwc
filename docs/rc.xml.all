@@ -14,6 +14,7 @@
     <minimizeFadeMs>0</minimizeFadeMs><!-- Suggested: 150. -->
     <restoreFadeMs>0</restoreFadeMs><!-- Suggested: 150. -->
     <workspaceFadeMs>0</workspaceFadeMs><!-- Suggested: 160. -->
+    <menuFadeMs>0</menuFadeMs><!-- Suggested: 80. -->
     <allowTearing>no</allowTearing>
     <autoEnableOutputs>yes</autoEnableOutputs>
     <hdr>no</hdr>

@@ -14,6 +14,7 @@
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/log.h>
 #include "action.h"
+#include "animation.h"
 #include "common/buf.h"
 #include "common/dir.h"
 #include "common/font.h"
@@ -1265,7 +1266,11 @@ open_menu(struct menu *menu, struct wlr_box anchor_rect)
 		assert(menu->scene_tree);
 	}
 	menu_reposition(menu, anchor_rect);
+	bool opening = !menu->scene_tree->node.enabled;
 	wlr_scene_node_set_enabled(&menu->scene_tree->node, true);
+	if (opening && rc.menu_fade_ms > 0) {
+		animation_fade_in(menu->scene_tree, rc.menu_fade_ms);
+	}
 }
 
 static void open_pipemenu_async(struct menu *pipemenu, struct wlr_box anchor_rect);

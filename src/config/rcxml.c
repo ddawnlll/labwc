@@ -1208,7 +1208,8 @@ entry(xmlNode *node, char *nodename, char *content)
 			|| !strcasecmp(nodename, "closeFadeMs.core")
 			|| !strcasecmp(nodename, "minimizeFadeMs.core")
 			|| !strcasecmp(nodename, "restoreFadeMs.core")
-			|| !strcasecmp(nodename, "workspaceFadeMs.core")) {
+			|| !strcasecmp(nodename, "workspaceFadeMs.core")
+			|| !strcasecmp(nodename, "menuFadeMs.core")) {
 		char *end;
 		long duration = strtol(content, &end, 10);
 		if (end != content && str_space_only(end)
@@ -1221,8 +1222,10 @@ entry(xmlNode *node, char *nodename, char *content)
 				rc.minimize_fade_ms = duration;
 			} else if (!strcasecmp(nodename, "restoreFadeMs.core")) {
 				rc.restore_fade_ms = duration;
-			} else {
+			} else if (!strcasecmp(nodename, "workspaceFadeMs.core")) {
 				rc.workspace_fade_ms = duration;
+			} else {
+				rc.menu_fade_ms = duration;
 			}
 		} else {
 			wlr_log(WLR_ERROR, "%s must be between 0 and 1000", nodename);
@@ -1618,6 +1621,7 @@ rcxml_init(void)
 	rc.minimize_fade_ms = 0;
 	rc.restore_fade_ms = 0;
 	rc.workspace_fade_ms = 0;
+	rc.menu_fade_ms = 0;
 	rc.allow_tearing = LAB_TEARING_DISABLED;
 	rc.target_render_depth = LAB_RENDER_BIT_DEPTH_DEFAULT;
 	rc.auto_enable_outputs = true;
