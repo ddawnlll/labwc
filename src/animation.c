@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#define _POSIX_C_SOURCE 200809L
+#include "animation.h"
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <wlr/types/wlr_scene.h>
+#include "common/mem.h"
+#include "output.h"
+
+struct fade_rect {
+	struct wl_list link;
+	struct wl_listener destroy;
+	struct wlr_scene_rect *rect;
+	float color[4], applied[4];
+};
+
+struct fade {
+	struct wl_list link, rects;
+	struct wl_listener destroy;
+	struct wlr_scene_tree *tree;
+	uint64_t start_ns, duration_ns;
+	float initial, opacity;
+	bool snapshot;
+};
+
+static struct wl_list fades = { &fades, &fades };
+
+static uint64_t
+monotonic_ns(void)
+{
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+}
+
+static float
+ease_out_cubic(float progress)
+{
+	float remaining = 1.f - progress;
+	return 1.f - remaining * remaining * remaining;
+}
+
+static void
+handle_rect_destroy(struct wl_listener *listener, void *data)
+{
+	struct fade_rect *rect = wl_container_of(listener, rect, destroy);
+	wl_list_remove(&rect->destroy.link);
+	wl_list_remove(&rect->link);
+	free(rect);
+}
+
+static void
+apply_opacity(struct fade *fade, struct wlr_scene_node *node, float opacity)
+{
+	if (node->type == WLR_SCENE_NODE_BUFFER) {
+		wlr_scene_buffer_set_opacity(wlr_scene_buffer_from_node(node), opacity);
+	} else if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_node *child;
+		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
+			apply_opacity(fade, child, opacity);
+		}
+	} else if (node->type == WLR_SCENE_NODE_RECT) {
+		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
+		struct fade_rect *entry;
+		wl_list_for_each(entry, &fade->rects, link) {
+			if (entry->rect == rect) {
+				goto found;
+			}
+		}
+		if (opacity == 1.f) {
+			return;
+		}
+		entry = znew(*entry);
+		entry->rect = rect;
+		entry->destroy.notify = handle_rect_destroy;
+		wl_signal_add(&node->events.destroy, &entry->destroy);
+		wl_list_insert(&fade->rects, &entry->link);
+		memcpy(entry->applied, rect->color, sizeof(entry->applied));
+		memcpy(entry->color, rect->color, sizeof(entry->color));
+found:
+		/* Respect theme or focus changes made during a transition. */
+		if (memcmp(entry->applied, rect->color, sizeof(entry->applied))) {
+			memcpy(entry->color, rect->color, sizeof(entry->color));
+		}
+		for (int i = 0; i < 4; ++i) {
+			entry->applied[i] = entry->color[i] * opacity;
+		}
+		wlr_scene_rect_set_color(rect, entry->applied);
+	}
+}
+
+static void
+handle_destroy(struct wl_listener *listener, void *data)
+{
+	struct fade *fade = wl_container_of(listener, fade, destroy);
+	struct fade_rect *rect, *tmp;
+	wl_list_for_each_safe(rect, tmp, &fade->rects, link) {
+		handle_rect_destroy(&rect->destroy, NULL);
+	}
+	wl_list_remove(&fade->destroy.link);
+	wl_list_remove(&fade->link);
+	free(fade);
+}
+
+static void
+finish(struct fade *fade)
+{
+	if (fade->snapshot) {
+		wlr_scene_node_destroy(&fade->tree->node);
+	} else {
+		apply_opacity(fade, &fade->tree->node, 1.f);
+		handle_destroy(&fade->destroy, NULL);
+	}
+}
+
+float
+animation_cancel(struct wlr_scene_tree *tree)
+{
+	struct fade *fade;
+	wl_list_for_each(fade, &fades, link) {
+		if (fade->tree == tree) {
+			float opacity = fade->opacity;
+			finish(fade);
+			return opacity;
+		}
+	}
+	return 1.f;
+}
+
+void
+animation_cancel_all(void)
+{
+	struct fade *fade, *tmp;
+	wl_list_for_each_safe(fade, tmp, &fades, link) {
+		finish(fade);
+	}
+}
+
+static bool
+contains(struct wlr_scene_tree *ancestor, struct wlr_scene_tree *tree)
+{
+	for (; tree; tree = tree->node.parent) {
+		if (tree == ancestor) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static struct output *
+frame_output(struct wlr_scene_tree *tree)
+{
+	int x, y;
+	if (!wlr_scene_node_coords(&tree->node, &x, &y)) {
+		return NULL;
+	}
+	return output_nearest_to(x, y);
+}
+
+static void
+start(struct wlr_scene_tree *tree, int duration_ms, float initial, bool snapshot)
+{
+	struct output *output = frame_output(tree);
+	if (!output_is_usable(output)) {
+		if (snapshot) {
+			wlr_scene_node_destroy(&tree->node);
+		}
+		return;
+	}
+
+	/* A live subtree is controlled by at most one fade. */
+	struct fade *fade, *tmp;
+	wl_list_for_each_safe(fade, tmp, &fades, link) {
+		if (contains(fade->tree, tree) || contains(tree, fade->tree)) {
+			finish(fade);
+		}
+	}
+	fade = znew(*fade);
+	fade->tree = tree;
+	fade->start_ns = monotonic_ns();
+	fade->duration_ns = (uint64_t)duration_ms * 1000000;
+	fade->initial = fade->opacity = initial;
+	fade->snapshot = snapshot;
+	wl_list_init(&fade->rects);
+	wl_list_insert(&fades, &fade->link);
+	fade->destroy.notify = handle_destroy;
+	wl_signal_add(&tree->node.events.destroy, &fade->destroy);
+	apply_opacity(fade, &tree->node, initial);
+	wlr_output_schedule_frame(output->wlr_output);
+}
+
+void
+animation_fade_in(struct wlr_scene_tree *tree, int duration_ms)
+{
+	if (tree && duration_ms > 0) {
+		start(tree, duration_ms, 0.f, false);
+	}
+}
+
+bool
+animation_frame(struct output *output)
+{
+	if (wl_list_empty(&fades)) {
+		return false;
+	}
+	uint64_t now = monotonic_ns();
+	bool active = false;
+	struct fade *fade, *tmp;
+	wl_list_for_each_safe(fade, tmp, &fades, link) {
+		uint64_t elapsed = now - fade->start_ns;
+		struct output *driver = frame_output(fade->tree);
+		if (elapsed >= fade->duration_ns || !output_is_usable(driver)) {
+			finish(fade);
+		} else if (driver == output) {
+			float target = fade->snapshot ? 0.f : 1.f;
+			float progress = ease_out_cubic((float)elapsed / fade->duration_ns);
+			fade->opacity = fade->initial + (target - fade->initial) * progress;
+			apply_opacity(fade, &fade->tree->node, fade->opacity);
+			active = true;
+		}
+	}
+	return active;
+}

@@ -24,6 +24,7 @@
 #include <wlr/types/wlr_xdg_output_v1.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/util/log.h>
+#include "animation.h"
 #include "common/macros.h"
 #include "common/mem.h"
 #include "common/scene-helpers.h"
@@ -273,7 +274,7 @@ handle_output_frame(struct wl_listener *listener, void *data)
 	struct wlr_output_state *pending = &output->pending;
 
 	pending->tearing_page_flip = output_get_tearing_allowance(output);
-	bool animating = view_update_open_fades(output);
+	bool animating = animation_frame(output);
 
 	lab_wlr_scene_output_commit(scene_output, pending);
 	if (animating) {

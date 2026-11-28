@@ -63,6 +63,7 @@
 #include "idle.h"
 #include "input/keyboard.h"
 #include "labwc.h"
+#include "animation.h"
 #include "layers.h"
 #include "magnifier.h"
 #include "menu/menu.h"
@@ -98,6 +99,7 @@ reload_config_and_theme(void)
 	desktop_cancel_pending_auto_raise();
 
 	scaled_buffer_invalidate_sharing();
+	animation_cancel_all();
 	rcxml_finish();
 	nag_reset();
 	rcxml_read(rc.config_file);
@@ -111,7 +113,6 @@ reload_config_and_theme(void)
 
 	struct view *view;
 	wl_list_for_each(view, &server.views, link) {
-		view_cancel_open_fade(view);
 		view_reload_ssd(view);
 	}
 

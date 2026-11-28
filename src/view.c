@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#define _POSIX_C_SOURCE 200809L
 #include "view.h"
 #include <assert.h>
 #include <strings.h>
-#include <time.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_keyboard_group.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -11,6 +9,7 @@
 #include <wlr/types/wlr_security_context_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include "action.h"
+#include "animation.h"
 #include "buffer.h"
 #include "common/box.h"
 #include "common/list.h"
@@ -458,7 +457,7 @@ view_discover_output(struct view *view, struct wlr_box *geometry)
 			geometry->y + geometry->height / 2);
 
 	if (output && output != view->output) {
-		view_cancel_open_fade(view);
+		animation_cancel(view->content_tree);
 		view->output = output;
 		return true;
 	}
@@ -508,7 +507,7 @@ view_set_output(struct view *view, struct output *output)
 		return;
 	}
 	if (view->output != output) {
-		view_cancel_open_fade(view);
+		animation_cancel(view->content_tree);
 	}
 	view->output = output;
 	/* Show fullscreen views above top-layer */
@@ -1689,7 +1688,7 @@ set_fullscreen(struct view *view, bool fullscreen)
 {
 	/* When going fullscreen, unshade the window */
 	if (fullscreen) {
-		view_cancel_open_fade(view);
+		animation_cancel(view->content_tree);
 		view_set_shade(view, false);
 	}
 
@@ -1806,7 +1805,7 @@ view_adjust_for_layout_change(struct view *view)
 			new_geo.x += output->scene_output->x;
 			new_geo.y += output->scene_output->y;
 			if (view->output != output) {
-				view_cancel_open_fade(view);
+				animation_cancel(view->content_tree);
 			}
 			view->output = output;
 		} else {
@@ -1844,7 +1843,7 @@ void
 view_on_output_destroy(struct view *view)
 {
 	assert(view);
-	view_cancel_open_fade(view);
+	animation_cancel(view->content_tree);
 	view->output = NULL;
 }
 
@@ -2400,90 +2399,12 @@ mappable_disconnect(struct mappable *mappable)
 	mappable->connected = false;
 }
 
-static struct wl_list open_fades = { &open_fades, &open_fades };
-
-static uint64_t
-monotonic_ns(void)
-{
-	struct timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	return (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
-}
-
-static float
-ease_out_cubic(float progress)
-{
-	float remaining = 1.f - progress;
-	return 1.f - remaining * remaining * remaining;
-}
-
-/* Include disabled children so interrupting also resets hidden subsurfaces. */
-static void
-set_content_opacity(struct wlr_scene_node *node, float opacity)
-{
-	if (node->type == WLR_SCENE_NODE_BUFFER) {
-		wlr_scene_buffer_set_opacity(wlr_scene_buffer_from_node(node), opacity);
-	} else if (node->type == WLR_SCENE_NODE_TREE) {
-		struct wlr_scene_node *child;
-		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
-			set_content_opacity(child, opacity);
-		}
-	}
-}
-
-void
-view_cancel_open_fade(struct view *view)
-{
-	if (!view->open_fade_ms) {
-		return;
-	}
-	wl_list_remove(&view->open_fade_link);
-	view->open_fade_ms = 0;
-	if (view->content_tree) {
-		set_content_opacity(&view->content_tree->node, 1.f);
-	}
-}
-
 void
 view_start_open_fade(struct view *view)
 {
-	int x, y;
-	if (!rc.open_fade_ms || view->fullscreen || !view->content_tree
-			|| !output_is_usable(view->output)
-			|| !wlr_scene_node_coords(&view->content_tree->node, &x, &y)) {
-		return;
+	if (!view->fullscreen) {
+		animation_fade_in(view->content_tree, rc.open_fade_ms);
 	}
-	view_cancel_open_fade(view);
-	view->open_fade_start_ns = monotonic_ns();
-	view->open_fade_ms = rc.open_fade_ms;
-	wl_list_insert(&open_fades, &view->open_fade_link);
-	set_content_opacity(&view->content_tree->node, 0.f);
-	wlr_output_schedule_frame(view->output->wlr_output);
-}
-
-bool
-view_update_open_fades(struct output *output)
-{
-	if (wl_list_empty(&open_fades)) {
-		return false;
-	}
-	uint64_t now = monotonic_ns();
-	bool active = false;
-	struct view *view, *tmp;
-	wl_list_for_each_safe(view, tmp, &open_fades, open_fade_link) {
-		uint64_t elapsed = now - view->open_fade_start_ns;
-		uint64_t duration = (uint64_t)view->open_fade_ms * 1000000;
-		int x, y;
-		if (elapsed >= duration || !output_is_usable(view->output)
-				|| !wlr_scene_node_coords(&view->content_tree->node, &x, &y)) {
-			view_cancel_open_fade(view);
-		} else if (output == view->output) {
-			set_content_opacity(&view->content_tree->node,
-				ease_out_cubic((float)elapsed / duration));
-			active = true;
-		}
-	}
-	return active;
 }
 
 /* Used in both (un)map and (un)minimize */
@@ -2492,7 +2413,7 @@ view_update_visibility(struct view *view)
 {
 	bool visible = view->mapped && !view->minimized;
 	if (!visible) {
-		view_cancel_open_fade(view);
+		animation_cancel(view->content_tree);
 	}
 	if (visible == view->scene_tree->node.enabled) {
 		return;
@@ -2559,7 +2480,7 @@ view_set_shade(struct view *view, bool shaded)
 			!view->shaded);
 	}
 	if (shaded) {
-		view_cancel_open_fade(view);
+		animation_cancel(view->content_tree);
 	}
 }
 
@@ -2614,7 +2535,7 @@ void
 view_destroy(struct view *view)
 {
 	assert(view);
-	view_cancel_open_fade(view);
+	animation_cancel(view->content_tree);
 
 	wl_signal_emit_mutable(&view->events.destroy, NULL);
 	snap_constraints_invalidate(view);
