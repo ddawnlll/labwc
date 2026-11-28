@@ -24,6 +24,9 @@ Window fades affect content, not server-side decorations. Close and minimize cop
 
 The comparison used upstream `4d5f9cb8` and the downstream build with wlroots 0.20.2 on a 165 Hz Wayland parent, using its `wp_presentation` timestamps (nominal interval 6.061 ms). The workload exercised native Wayland and XWayland clients, GTK popups, Alt+Tab, a taskbar's foreign-toplevel minimize/restore/activate requests, repeated close/destroy, two nested outputs, and fullscreen Wayland and XCB Vulkan clients. The taskbar check used its protocol, not a panel GUI. Nested fullscreen, even with Vulkan, does **not** validate native DRM VRR or hardware direct scanout. No desktop logout, VT switch, or DRM mode change was made for these tests.
 
+The installed binary passed a two-output screencopy check with windows on
+both outputs, including rapid workspace reversals and closing both windows.
+
 | Nested operation | Upstream presents | Patched presents | Patched one-refresh intervals |
 | --- | ---: | ---: | ---: |
 | Minimize | 2 | 27 | 26/26 |
@@ -43,6 +46,9 @@ separate instrumented build completed the same sequence with no ASan, UBSan
 or LeakSanitizer reports. After the last operation, the nested output became
 idle with no further frame requests during the quiet check.
 
+With all seven durations explicitly set to 0, the same operation samples
+through the native popup fixture matched the upstream presentation counts.
+
 The paired, 120-second nested idle run started after a five-second settle
 period, with no clients and all durations enabled in the patched compositor:
 
@@ -53,7 +59,10 @@ period, with no clients and all durations enabled in the patched compositor:
 
 CPU is measured in process clock ticks; zero means no ticks recorded in that
 interval. Context switches are a wakeup proxy, not attribution. The four
-switches did not request a frame or commit a surface.
+switches did not request a frame or commit a surface. A second 120-second
+run with a headless backend and Pixman removed parent Wayland traffic. Both
+processes then had zero clock ticks and zero context switches; steady RSS
+was 43,196 KiB upstream and 43,228 KiB patched.
 
 ## Installation and rollback
 
