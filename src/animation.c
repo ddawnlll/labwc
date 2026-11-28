@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <wlr/types/wlr_linux_drm_syncobj_v1.h>
 #include <wlr/types/wlr_scene.h>
 #include "common/mem.h"
 #include "output.h"
@@ -22,6 +23,7 @@ struct fade {
 	uint64_t start_ns, duration_ns;
 	float initial, opacity;
 	bool snapshot;
+	uint64_t key;
 };
 
 static struct wl_list fades = { &fades, &fades };
@@ -159,7 +161,8 @@ frame_output(struct wlr_scene_tree *tree)
 }
 
 static void
-start(struct wlr_scene_tree *tree, int duration_ms, float initial, bool snapshot)
+start(struct wlr_scene_tree *tree, int duration_ms, float initial, bool snapshot,
+		uint64_t key)
 {
 	struct output *output = frame_output(tree);
 	if (!output_is_usable(output)) {
@@ -182,6 +185,7 @@ start(struct wlr_scene_tree *tree, int duration_ms, float initial, bool snapshot
 	fade->duration_ns = (uint64_t)duration_ms * 1000000;
 	fade->initial = fade->opacity = initial;
 	fade->snapshot = snapshot;
+	fade->key = key;
 	wl_list_init(&fade->rects);
 	wl_list_insert(&fades, &fade->link);
 	fade->destroy.notify = handle_destroy;
@@ -194,8 +198,97 @@ void
 animation_fade_in(struct wlr_scene_tree *tree, int duration_ms)
 {
 	if (tree && duration_ms > 0) {
-		start(tree, duration_ms, 0.f, false);
+		start(tree, duration_ms, 0.f, false, 0);
 	}
+}
+
+struct snapshot_copy {
+	struct wlr_scene_tree *tree;
+	bool copied, unsupported;
+};
+
+static bool
+snapshot_accepts_input(struct wlr_scene_buffer *buffer, double *x, double *y)
+{
+	return false;
+}
+
+static void
+copy_buffer(struct wlr_scene_buffer *source, int x, int y, void *data)
+{
+	struct snapshot_copy *copy = data;
+	struct wlr_scene_surface *surface = wlr_scene_surface_try_from_buffer(source);
+	if (surface && wlr_linux_drm_syncobj_v1_get_surface_state(surface->surface)) {
+		/* A detached copy cannot participate in the client's release fencing. */
+		copy->unsupported = true;
+		return;
+	}
+	if (!source->buffer || copy->unsupported) {
+		return;
+	}
+	/* The scene node acquires its own buffer reference. */
+	struct wlr_scene_buffer *buffer = wlr_scene_buffer_create(copy->tree,
+		source->buffer);
+	if (!buffer) {
+		copy->unsupported = true;
+		return;
+	}
+	buffer->point_accepts_input = snapshot_accepts_input;
+	wlr_scene_buffer_set_source_box(buffer, &source->src_box);
+	wlr_scene_buffer_set_dest_size(buffer, source->dst_width, source->dst_height);
+	wlr_scene_buffer_set_transform(buffer, source->transform);
+	wlr_scene_buffer_set_filter_mode(buffer, source->filter_mode);
+	wlr_scene_buffer_set_transfer_function(buffer, source->transfer_function);
+	wlr_scene_buffer_set_primaries(buffer, source->primaries);
+	wlr_scene_buffer_set_color_encoding(buffer, source->color_encoding);
+	wlr_scene_buffer_set_color_range(buffer, source->color_range);
+	wlr_scene_node_set_position(&buffer->node, x, y);
+	copy->copied = true;
+}
+
+float
+animation_drop_snapshot(uint64_t key)
+{
+	struct fade *fade;
+	wl_list_for_each(fade, &fades, link) {
+		if (fade->snapshot && fade->key == key) {
+			float opacity = fade->opacity;
+			finish(fade);
+			return opacity;
+		}
+	}
+	return 0.f;
+}
+
+void
+animation_fade_out(struct wlr_scene_tree *tree, struct wlr_scene_tree *anchor,
+		int duration_ms, uint64_t key)
+{
+	int x, y, px, py;
+	if (duration_ms <= 0 || !tree || !anchor->node.parent
+			|| !wlr_scene_node_coords(&tree->node, &x, &y)
+			|| !wlr_scene_node_coords(&anchor->node.parent->node, &px, &py)) {
+		return;
+	}
+	animation_drop_snapshot(key);
+	struct snapshot_copy copy = {
+		.tree = wlr_scene_tree_create(anchor->node.parent),
+	};
+	if (!copy.tree) {
+		return;
+	}
+	wlr_scene_node_set_enabled(&copy.tree->node, false);
+	wlr_scene_node_place_above(&copy.tree->node, &anchor->node);
+	wlr_scene_node_set_position(&copy.tree->node,
+		x - px - tree->node.x, y - py - tree->node.y);
+	wlr_scene_node_for_each_buffer(&tree->node, copy_buffer, &copy);
+	if (!copy.copied || copy.unsupported) {
+		wlr_scene_node_destroy(&copy.tree->node);
+		return;
+	}
+	float opacity = animation_cancel(tree);
+	wlr_scene_node_set_enabled(&copy.tree->node, true);
+	start(copy.tree, duration_ms, opacity, true, key);
 }
 
 bool

@@ -3,11 +3,15 @@
 #define LABWC_ANIMATION_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 struct output;
 struct wlr_scene_tree;
 
 void animation_fade_in(struct wlr_scene_tree *tree, int duration_ms);
+void animation_fade_out(struct wlr_scene_tree *tree,
+	struct wlr_scene_tree *anchor, int duration_ms, uint64_t key);
+float animation_drop_snapshot(uint64_t key);
 float animation_cancel(struct wlr_scene_tree *tree);
 void animation_cancel_all(void);
 bool animation_frame(struct output *output);

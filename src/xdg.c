@@ -468,6 +468,7 @@ handle_destroy(struct wl_listener *listener, void *data)
 	xdg_toplevel_view->xdg_surface = NULL;
 
 	/* Remove xdg-shell view specific listeners */
+	wl_list_remove(&xdg_toplevel_view->snapshot_unmap.link);
 	wl_list_remove(&xdg_toplevel_view->set_app_id.link);
 	wl_list_remove(&xdg_toplevel_view->request_show_window_menu.link);
 	wl_list_remove(&xdg_toplevel_view->set_parent.link);
@@ -911,6 +912,14 @@ handle_map(struct wl_listener *listener, void *data)
 }
 
 static void
+handle_snapshot_unmap(struct wl_listener *listener, void *data)
+{
+	struct xdg_toplevel_view *xdg_view = wl_container_of(listener, xdg_view,
+		snapshot_unmap);
+	view_impl_snapshot_close(&xdg_view->base);
+}
+
+static void
 handle_unmap(struct wl_listener *listener, void *data)
 {
 	struct view *view = wl_container_of(listener, view, mappable.unmap);
@@ -1066,6 +1075,10 @@ handle_new_xdg_toplevel(struct wl_listener *listener, void *data)
 	view->scene_tree = lab_wlr_scene_tree_create(
 		view->workspace->view_trees[VIEW_LAYER_NORMAL]);
 	wlr_scene_node_set_enabled(&view->scene_tree->node, false);
+	/* Snapshot the last mapped scene before wlroots disables it on unmap. */
+	xdg_toplevel_view->snapshot_unmap.notify = handle_snapshot_unmap;
+	wl_signal_add(&xdg_surface->surface->events.unmap,
+		&xdg_toplevel_view->snapshot_unmap);
 
 	struct wlr_scene_tree *tree = wlr_scene_xdg_surface_create(
 		view->scene_tree, xdg_surface);
@@ -1104,9 +1117,7 @@ handle_new_xdg_toplevel(struct wl_listener *listener, void *data)
 	/* In support of xdg popups and IME popup */
 	view->surface = xdg_surface->surface;
 	view->surface->data = tree;
-
-	mappable_connect(&view->mappable, xdg_surface->surface,
-		handle_map, handle_unmap);
+	mappable_connect(&view->mappable, view->surface, handle_map, handle_unmap);
 
 	struct view *root_view = xdg_toplevel_view_get_root(view);
 	wlr_scene_xdg_surface_create(&root_view->capture.scene->tree, xdg_surface);

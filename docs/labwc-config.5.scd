@@ -174,6 +174,7 @@ this is for compatibility with Openbox.
   <gap>0</gap>
   <adaptiveSync>no</adaptiveSync>
   <openFadeMs>0</openFadeMs>
+  <closeFadeMs>0</closeFadeMs>
   <allowTearing>no</allowTearing>
   <autoEnableOutputs>yes</autoEnableOutputs>
   <hdr>no</hdr>
@@ -198,6 +199,12 @@ this is for compatibility with Openbox.
 	Duration in milliseconds for fading in newly mapped, non-fullscreen window
 	content. Server-side decorations and input focus are unchanged. Set to
 	140 for a short fade, or 0 (the default) to disable it.
+
+*<core><closeFadeMs>* [0–1000]
+	Duration in milliseconds for fading out the last window content on unmap.
+	Use 100 for a short fade, or 0 (the default) to disable it. Fullscreen
+	and explicit-sync surfaces are excluded, as are buffers no longer retained
+	by the scene. The fading image does not receive input.
 
 *<core><adaptiveSync>* [yes|no|fullscreen]
 	Enable adaptive sync. Default is no.

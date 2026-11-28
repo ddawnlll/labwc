@@ -11,6 +11,7 @@
 struct view;
 
 void view_impl_map(struct view *view);
+void view_impl_snapshot_close(struct view *view);
 void view_impl_unmap(struct view *view);
 
 /*

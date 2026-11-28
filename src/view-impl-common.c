@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* view-impl-common.c: common code for shell view->impl functions */
 #include "view-impl-common.h"
+#include "animation.h"
+#include "config/rcxml.h"
 #include "foreign-toplevel/foreign.h"
 #include "labwc.h"
 #include "view.h"
@@ -9,6 +11,7 @@
 void
 view_impl_map(struct view *view)
 {
+	animation_drop_snapshot(view->creation_id);
 	view_update_visibility(view);
 
 	/* Leave minimized, if minimized before map */
@@ -40,6 +43,15 @@ view_impl_map(struct view *view)
 
 	wlr_log(WLR_DEBUG, "[map] identifier=%s, title=%s",
 		view->app_id, view->title);
+}
+
+void
+view_impl_snapshot_close(struct view *view)
+{
+	if (view->mapped && !view->fullscreen && !view->minimized) {
+		animation_fade_out(view->content_tree, view->scene_tree,
+			rc.close_fade_ms, view->creation_id);
+	}
 }
 
 void
