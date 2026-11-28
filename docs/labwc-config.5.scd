@@ -177,6 +177,7 @@ this is for compatibility with Openbox.
   <closeFadeMs>0</closeFadeMs>
   <minimizeFadeMs>0</minimizeFadeMs>
   <restoreFadeMs>0</restoreFadeMs>
+  <workspaceFadeMs>0</workspaceFadeMs>
   <allowTearing>no</allowTearing>
   <autoEnableOutputs>yes</autoEnableOutputs>
   <hdr>no</hdr>
@@ -213,6 +214,13 @@ this is for compatibility with Openbox.
 	content. Use 150 for each effect, or 0 (the default) to disable it. Focus
 	and taskbar state update immediately. Fullscreen windows are not faded.
 	Minimize snapshots have the same buffer limitations as closing snapshots.
+
+*<core><workspaceFadeMs>* [0–1000]
+	Duration in milliseconds for bringing in the new workspace's window content.
+	Use 160 for a short fade, or 0 (the default) to disable it. The outgoing
+	workspace is hidden immediately. Omnipresent and dragged windows are not
+	faded, and transitions into workspaces with a visible fullscreen window
+	are skipped.
 
 *<core><adaptiveSync>* [yes|no|fullscreen]
 	Enable adaptive sync. Default is no.

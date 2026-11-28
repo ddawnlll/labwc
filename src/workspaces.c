@@ -11,6 +11,7 @@
 #include <wlr/types/wlr_ext_workspace_v1.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_scene.h>
+#include "animation.h"
 #include "buffer.h"
 #include "common/font.h"
 #include "common/graphic-helpers.h"
@@ -442,13 +443,27 @@ suspend_all_views_on_current_workspace(bool suspended)
 	}
 }
 
+static bool
+workspace_has_visible_fullscreen_view(struct workspace *workspace)
+{
+	struct view *view;
+	wl_list_for_each(view, &server.views, link) {
+		if (view->workspace == workspace && view->fullscreen
+				&& view->mapped && !view->minimized
+				&& view->scene_tree->node.enabled) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /*
  * update_focus should normally be set to true. It is set to false only
  * when this function is called from desktop_focus_view(), in order to
  * avoid unnecessary extra focus changes and possible recursion.
  */
-void
-workspaces_switch_to(struct workspace *target, bool update_focus)
+static void
+switch_to(struct workspace *target, bool update_focus, bool animate)
 {
 	assert(target);
 	if (target == server.workspaces.current) {
@@ -471,6 +486,10 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	 */
 	struct view *view;
 	wl_list_for_each_reverse(view, &server.views, link) {
+		if (view->workspace == server.workspaces.current) {
+			animation_cancel(view->content_tree);
+			animation_drop_snapshot(view->creation_id);
+		}
 		if (view->visible_on_all_workspaces) {
 			view_move_to_workspace(view, target);
 		}
@@ -518,6 +537,23 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	suspend_all_views_on_current_workspace(false);
 
 	show_desktop_reset();
+
+	/* Leave fullscreen views fully opaque as soon as they are shown. */
+	if (animate && rc.workspace_fade_ms > 0
+			&& !workspace_has_visible_fullscreen_view(target)) {
+		wl_list_for_each(view, &server.views, link) {
+			if (view->workspace == target && view->mapped && !view->minimized
+					&& !view->visible_on_all_workspaces && view != grabbed_view) {
+				animation_fade_in(view->content_tree, rc.workspace_fade_ms);
+			}
+		}
+	}
+}
+
+void
+workspaces_switch_to(struct workspace *target, bool update_focus)
+{
+	switch_to(target, update_focus, /* animate */ true);
 }
 
 void
@@ -633,8 +669,8 @@ workspaces_reconfigure(void)
 		}
 
 		if (server.workspaces.current == workspace) {
-			workspaces_switch_to(first_workspace,
-				/* update_focus */ true);
+			switch_to(first_workspace, /* update_focus */ true,
+				/* animate */ false);
 		}
 		if (server.workspaces.last == workspace) {
 			server.workspaces.last = first_workspace;

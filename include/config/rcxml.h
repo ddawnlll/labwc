@@ -83,6 +83,7 @@ struct rcxml {
 	int close_fade_ms;
 	int minimize_fade_ms;
 	int restore_fade_ms;
+	int workspace_fade_ms;
 	enum tearing_mode allow_tearing;
 	enum render_bit_depth target_render_depth;
 	bool auto_enable_outputs;
