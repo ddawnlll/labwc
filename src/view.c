@@ -751,6 +751,10 @@ _minimize(struct view *view, bool minimized, bool *need_refocus)
 	if (view->minimized == minimized) {
 		return;
 	}
+	if (minimized && view->mapped && !view->fullscreen) {
+		animation_fade_out(view->content_tree, view->scene_tree,
+			rc.minimize_fade_ms, view->creation_id);
+	}
 
 	if (view->impl->minimize) {
 		view->impl->minimize(view, minimized);
@@ -759,6 +763,12 @@ _minimize(struct view *view, bool minimized, bool *need_refocus)
 	view->minimized = minimized;
 	wl_signal_emit_mutable(&view->events.minimized, NULL);
 	view_update_visibility(view);
+	if (!minimized) {
+		float opacity = animation_drop_snapshot(view->creation_id);
+		if (view->mapped && !view->fullscreen) {
+			animation_fade_in_from(view->content_tree, rc.restore_fade_ms, opacity);
+		}
+	}
 
 	/*
 	 * Need to focus a different view when:
@@ -1688,7 +1698,7 @@ set_fullscreen(struct view *view, bool fullscreen)
 {
 	/* When going fullscreen, unshade the window */
 	if (fullscreen) {
-		animation_cancel(view->content_tree);
+		animation_cancel_all();
 		view_set_shade(view, false);
 	}
 

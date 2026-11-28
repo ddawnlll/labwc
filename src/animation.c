@@ -195,11 +195,17 @@ start(struct wlr_scene_tree *tree, int duration_ms, float initial, bool snapshot
 }
 
 void
+animation_fade_in_from(struct wlr_scene_tree *tree, int duration_ms, float opacity)
+{
+	if (tree && duration_ms > 0 && opacity < 1.f) {
+		start(tree, duration_ms, opacity, false, 0);
+	}
+}
+
+void
 animation_fade_in(struct wlr_scene_tree *tree, int duration_ms)
 {
-	if (tree && duration_ms > 0) {
-		start(tree, duration_ms, 0.f, false, 0);
-	}
+	animation_fade_in_from(tree, duration_ms, 0.f);
 }
 
 struct snapshot_copy {

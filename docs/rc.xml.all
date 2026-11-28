@@ -11,6 +11,8 @@
     <adaptiveSync>no</adaptiveSync>
     <openFadeMs>0</openFadeMs><!-- Set to 140 for a subtle opening fade. -->
     <closeFadeMs>0</closeFadeMs><!-- Suggested: 100. -->
+    <minimizeFadeMs>0</minimizeFadeMs><!-- Suggested: 150. -->
+    <restoreFadeMs>0</restoreFadeMs><!-- Suggested: 150. -->
     <allowTearing>no</allowTearing>
     <autoEnableOutputs>yes</autoEnableOutputs>
     <hdr>no</hdr>

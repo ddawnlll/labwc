@@ -1205,15 +1205,21 @@ entry(xmlNode *node, char *nodename, char *content)
 	} else if (!strcasecmp(nodename, "adaptiveSync.core")) {
 		set_adaptive_sync_mode(content, &rc.adaptive_sync);
 	} else if (!strcasecmp(nodename, "openFadeMs.core")
-			|| !strcasecmp(nodename, "closeFadeMs.core")) {
+			|| !strcasecmp(nodename, "closeFadeMs.core")
+			|| !strcasecmp(nodename, "minimizeFadeMs.core")
+			|| !strcasecmp(nodename, "restoreFadeMs.core")) {
 		char *end;
 		long duration = strtol(content, &end, 10);
 		if (end != content && str_space_only(end)
 				&& duration >= 0 && duration <= 1000) {
 			if (!strcasecmp(nodename, "openFadeMs.core")) {
 				rc.open_fade_ms = duration;
-			} else {
+			} else if (!strcasecmp(nodename, "closeFadeMs.core")) {
 				rc.close_fade_ms = duration;
+			} else if (!strcasecmp(nodename, "minimizeFadeMs.core")) {
+				rc.minimize_fade_ms = duration;
+			} else {
+				rc.restore_fade_ms = duration;
 			}
 		} else {
 			wlr_log(WLR_ERROR, "%s must be between 0 and 1000", nodename);
@@ -1606,6 +1612,8 @@ rcxml_init(void)
 	rc.adaptive_sync = LAB_ADAPTIVE_SYNC_DISABLED;
 	rc.open_fade_ms = 0;
 	rc.close_fade_ms = 0;
+	rc.minimize_fade_ms = 0;
+	rc.restore_fade_ms = 0;
 	rc.allow_tearing = LAB_TEARING_DISABLED;
 	rc.target_render_depth = LAB_RENDER_BIT_DEPTH_DEFAULT;
 	rc.auto_enable_outputs = true;

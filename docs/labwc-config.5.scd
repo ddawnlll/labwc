@@ -175,6 +175,8 @@ this is for compatibility with Openbox.
   <adaptiveSync>no</adaptiveSync>
   <openFadeMs>0</openFadeMs>
   <closeFadeMs>0</closeFadeMs>
+  <minimizeFadeMs>0</minimizeFadeMs>
+  <restoreFadeMs>0</restoreFadeMs>
   <allowTearing>no</allowTearing>
   <autoEnableOutputs>yes</autoEnableOutputs>
   <hdr>no</hdr>
@@ -205,6 +207,12 @@ this is for compatibility with Openbox.
 	Use 100 for a short fade, or 0 (the default) to disable it. Fullscreen
 	and explicit-sync surfaces are excluded, as are buffers no longer retained
 	by the scene. The fading image does not receive input.
+
+*<core><minimizeFadeMs>* [0–1000], *<core><restoreFadeMs>* [0–1000]
+	Independent durations in milliseconds for minimizing and restoring window
+	content. Use 150 for each effect, or 0 (the default) to disable it. Focus
+	and taskbar state update immediately. Fullscreen windows are not faded.
+	Minimize snapshots have the same buffer limitations as closing snapshots.
 
 *<core><adaptiveSync>* [yes|no|fullscreen]
 	Enable adaptive sync. Default is no.
