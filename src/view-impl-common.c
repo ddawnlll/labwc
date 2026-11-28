@@ -19,6 +19,7 @@ view_impl_map(struct view *view)
 	if (!view->been_mapped) {
 		window_rules_apply(view, LAB_WINDOW_RULE_EVENT_ON_FIRST_MAP);
 	}
+	view_start_open_fade(view);
 
 	/*
 	 * Create foreign-toplevel handle, respecting skipTaskbar rules.

@@ -9,6 +9,7 @@
     <decoration>server</decoration>
     <gap>0</gap>
     <adaptiveSync>no</adaptiveSync>
+    <openFadeMs>0</openFadeMs><!-- Set to 140 for a subtle opening fade. -->
     <allowTearing>no</allowTearing>
     <autoEnableOutputs>yes</autoEnableOutputs>
     <hdr>no</hdr>

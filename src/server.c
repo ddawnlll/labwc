@@ -111,6 +111,7 @@ reload_config_and_theme(void)
 
 	struct view *view;
 	wl_list_for_each(view, &server.views, link) {
+		view_cancel_open_fade(view);
 		view_reload_ssd(view);
 	}
 

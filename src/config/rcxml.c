@@ -1204,6 +1204,15 @@ entry(xmlNode *node, char *nodename, char *content)
 		rc.gap = atoi(content);
 	} else if (!strcasecmp(nodename, "adaptiveSync.core")) {
 		set_adaptive_sync_mode(content, &rc.adaptive_sync);
+	} else if (!strcasecmp(nodename, "openFadeMs.core")) {
+		char *end;
+		long duration = strtol(content, &end, 10);
+		if (end != content && str_space_only(end)
+				&& duration >= 0 && duration <= 1000) {
+			rc.open_fade_ms = duration;
+		} else {
+			wlr_log(WLR_ERROR, "openFadeMs must be between 0 and 1000");
+		}
 	} else if (!strcasecmp(nodename, "allowTearing.core")) {
 		set_tearing_mode(content, &rc.allow_tearing);
 	} else if (!strcasecmp(nodename, "Hdr.core")) {
@@ -1590,6 +1599,7 @@ rcxml_init(void)
 
 	rc.gap = 0;
 	rc.adaptive_sync = LAB_ADAPTIVE_SYNC_DISABLED;
+	rc.open_fade_ms = 0;
 	rc.allow_tearing = LAB_TEARING_DISABLED;
 	rc.target_render_depth = LAB_RENDER_BIT_DEPTH_DEFAULT;
 	rc.auto_enable_outputs = true;

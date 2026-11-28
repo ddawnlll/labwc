@@ -173,6 +173,9 @@ struct view {
 	struct wlr_surface *surface;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_tree *content_tree; /* may be NULL for unmapped view */
+	struct wl_list open_fade_link;
+	uint64_t open_fade_start_ns;
+	int open_fade_ms;
 
 	/* These are never NULL and an empty string is set instead. */
 	char *title;
@@ -631,6 +634,9 @@ void view_adjust_size(struct view *view, int *w, int *h);
 void view_evacuate_region(struct view *view);
 void view_on_output_destroy(struct view *view);
 void view_update_visibility(struct view *view);
+void view_start_open_fade(struct view *view);
+void view_cancel_open_fade(struct view *view);
+bool view_update_open_fades(struct output *output);
 
 void view_init(struct view *view);
 void view_destroy(struct view *view);
