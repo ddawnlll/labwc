@@ -230,8 +230,9 @@ this is for compatibility with Openbox.
 
 *<core><popupFadeMs>* [0–1000]
 	Duration in milliseconds for opening native Wayland XDG popups, including
-	layer-shell popups. Use 80 for a short fade, or 0 (the default) to disable
-	it. Closing, popup grabs, and X11 override-redirect windows are unchanged.
+	layer-shell popups, and XWayland override-redirect windows advertising a
+	menu, tooltip or combo-box type. Use 80 for a short fade, or 0 (the default)
+	to disable it. Closing and popup grabs are unchanged.
 
 *<core><adaptiveSync>* [yes|no|fullscreen]
 	Enable adaptive sync. Default is no.

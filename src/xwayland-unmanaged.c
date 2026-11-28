@@ -4,9 +4,11 @@
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/xwayland.h>
+#include "animation.h"
 #include "common/list.h"
 #include "common/macros.h"
 #include "common/mem.h"
+#include "config/rcxml.h"
 #include "labwc.h"
 #include "xwayland.h"
 
@@ -74,6 +76,21 @@ handle_map(struct wl_listener *listener, void *data)
 	unmanaged->node = &scene_surface->buffer->node;
 
 	wlr_scene_node_set_position(unmanaged->node, xsurface->x, xsurface->y);
+	if (rc.popup_fade_ms > 0) {
+		static const enum wlr_xwayland_net_wm_window_type popup_types[] = {
+			WLR_XWAYLAND_NET_WM_WINDOW_TYPE_MENU,
+			WLR_XWAYLAND_NET_WM_WINDOW_TYPE_DROPDOWN_MENU,
+			WLR_XWAYLAND_NET_WM_WINDOW_TYPE_POPUP_MENU,
+			WLR_XWAYLAND_NET_WM_WINDOW_TYPE_TOOLTIP,
+			WLR_XWAYLAND_NET_WM_WINDOW_TYPE_COMBO,
+		};
+		for (size_t i = 0; i < ARRAY_SIZE(popup_types); ++i) {
+			if (wlr_xwayland_surface_has_window_type(xsurface, popup_types[i])) {
+				animation_fade_in_node(unmanaged->node, rc.popup_fade_ms);
+				break;
+			}
+		}
+	}
 	cursor_update_focus();
 }
 
